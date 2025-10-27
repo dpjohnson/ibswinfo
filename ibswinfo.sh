@@ -450,17 +450,21 @@ done <<< "$_regs"
     at_bmsz=$((atlsb_bmsz+atmsb_bmsz))
     at_bmsk="${atmsb_bmsk}${atlsb_bmsk}"
 
-    # gather fan speeds for active tachos
-    for (( i=${#at_bmsk}-1; i>0; i-- )); do
-        [[ ${at_bmsk:$((i-1)):1} == 1 ]] && at_idxs+="$((at_bmsz-i)) "
-    done
-    _fsps=$(for t in ${at_idxs:-}; do
-                echo "$t" "$(get_reg MFSM "tacho=0x$(dtoh "$t")" |&
-                             awk '/^rpm / {print $NF}')" &
-             done)
-    while read -r t s; do
-        fs[$t]=$(htod "${s:-0}")
-    done <<< "$_fsps"
+    # Skip if no fan locations are reported due to bug with managed
+    # NDR switches.
+    if [ $atlsb_bmsk != "0000000000" ]; then
+	# gather fan speeds for active tachos
+	for (( i=${#at_bmsk}-1; i>0; i-- )); do
+            [[ ${at_bmsk:$((i-1)):1} == 1 ]] && at_idxs+="$((at_bmsz-i)) "
+	done
+	_fsps=$(for t in ${at_idxs:-}; do
+                    echo "$t" "$(get_reg MFSM "tacho=0x$(dtoh "$t")" |&
+                    	          awk '/^rpm / {print $NF}')" &
+		done)
+	while read -r t s; do
+            fs[$t]=$(htod "${s:-0}")
+	done <<< "$_fsps"
+    fi
 }
 
 # PSUs (inventory/status/vitals)
@@ -597,8 +601,13 @@ sep
 
 # fan status
 out_kv "fan status" "$fa"
-for t in ${at_idxs:-}; do
-    out_kv "fan#$t (rpm)" "${fs[$t]}"
-done
-[[ ${at_idxs:-} != "" ]] && sep
+# Skip if no fan locations were reported due to bug with managed NDR
+# switches.
+if [ $atlsb_bmsk != "0000000000" ]; then
+    for t in ${at_idxs:-}; do
+	out_kv "fan#$t (rpm)" "${fs[$t]}"
+    done
+    [[ ${at_idxs:-} != "" ]] && sep
+fi
+
 
