@@ -603,11 +603,11 @@ sep
 out_kv "fan status" "$fa"
 # Skip if no fan locations were reported due to bug with managed NDR
 # switches.
-if [ $atlsb_bmsk != "0000000000" ]; then
+if [[ ${at_idxs:-} != "" ]]; then
     for t in ${at_idxs:-}; do
 	out_kv "fan#$t (rpm)" "${fs[$t]}"
     done
-    [[ ${at_idxs:-} != "" ]] && sep
+    sep
 fi
 
 
